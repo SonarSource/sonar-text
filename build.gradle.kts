@@ -64,6 +64,21 @@ ruleApi {
     )
 }
 
+// These modules have tests with OS conditions (for example @EnabledOnOs, @DisabledOnOs, @OnCaseSensitiveFileSystem
+// and @OnCaseInsensitiveFileSystem), so their results differ per OS.
+// The OS name is a task input to stop one OS from reusing a test result cached by another one.
+// Add a module here when it gets an OS-specific test. Other modules keep sharing the cache between OSes.
+// Modules that are not part of the build (the private ones in the public mirror) are skipped.
+listOf(
+    ":sonar-text-plugin",
+    ":private:sonar-secrets-cli",
+    ":private:sonar-text-developer-plugin"
+).mapNotNull { findProject(it) }.forEach { module ->
+    module.tasks.withType<Test>().matching { it.name == "test" }.configureEach {
+        inputs.property("os.name", providers.systemProperty("os.name"))
+    }
+}
+
 sonar {
     properties {
         property("sonar.projectName", "SonarText Enterprise")
