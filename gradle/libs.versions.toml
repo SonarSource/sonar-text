@@ -14,10 +14,10 @@ sonar-license-api = "3.4"
 sonar-lint = "11.10.0.86299"
 slf4j = "2.0.20"
 logback = "1.6.5"
-jackson = "3.2.3"
+jackson = "3.3.1"
 # Jackson 2 still reaches the CLI test classpath via WireMock and the Orchestrator; pinned because
 # WireMock's own jackson-bom 2.20.1 has known jackson-databind CVEs
-jackson2 = "2.22.3"
+jackson2 = "2.23.1"
 json-schema-validator = "3.0.8"
 pico-cli = "4.7.7"
 junit = "6.1.3"
