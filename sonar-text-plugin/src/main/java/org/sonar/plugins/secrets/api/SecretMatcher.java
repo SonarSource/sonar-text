@@ -57,22 +57,31 @@ public class SecretMatcher implements Matcher {
     String ruleId,
     String ruleMessage,
     Selectivity ruleSelectivity,
-    PatternMatcher patternMatcher,
-    AuxiliaryPatternMatcher auxiliaryPatternMatcher,
-    PreFilter preFilter,
-    PostFilter postFilter,
-    Map<String, PostFilter> postFilterByGroup,
+    SecretPatternMatchers patternMatchers,
+    SecretFilters filters,
     DurationStatistics durationStatistics) {
     this.ruleKey = ruleKey;
     this.ruleId = ruleId;
     this.ruleSelectivity = ruleSelectivity;
     this.ruleMessage = ruleMessage;
-    this.patternMatcher = patternMatcher;
-    this.auxiliaryPatternMatcher = auxiliaryPatternMatcher;
-    this.preFilter = preFilter;
-    this.postFilter = postFilter;
-    this.postFilterByGroup = postFilterByGroup;
+    this.patternMatcher = patternMatchers.patternMatcher();
+    this.auxiliaryPatternMatcher = patternMatchers.auxiliaryPatternMatcher();
+    this.preFilter = filters.preFilter();
+    this.postFilter = filters.postFilter();
+    this.postFilterByGroup = filters.postFilterByGroup();
     this.durationStatistics = durationStatistics;
+  }
+
+  /**
+   * Groups the primary and auxiliary matchers that together produce candidate secret matches.
+   */
+  record SecretPatternMatchers(PatternMatcher patternMatcher, AuxiliaryPatternMatcher auxiliaryPatternMatcher) {
+  }
+
+  /**
+   * Groups the pre-filter, post-filter and per-group post-filters applied to a candidate match.
+   */
+  record SecretFilters(PreFilter preFilter, PostFilter postFilter, Map<String, PostFilter> postFilterByGroup) {
   }
 
   /**
@@ -108,11 +117,8 @@ public class SecretMatcher implements Matcher {
       rule.getId(),
       ruleMessage,
       rule.getSelectivity(),
-      patternMatcher,
-      auxiliaryMatcher,
-      preFilter,
-      postFilter,
-      postFilterByGroup,
+      new SecretPatternMatchers(patternMatcher, auxiliaryMatcher),
+      new SecretFilters(preFilter, postFilter, postFilterByGroup),
       durationStatistics);
   }
 

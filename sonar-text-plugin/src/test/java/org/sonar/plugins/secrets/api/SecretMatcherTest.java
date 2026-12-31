@@ -78,11 +78,8 @@ class SecretMatcherTest {
       rule.getId(),
       rule.getMetadata().getMessage(),
       rule.getSelectivity(),
-      patternMatcher,
-      AuxiliaryPatternMatcher.NO_FILTERING_AUXILIARY_MATCHER,
-      PreFilter.ACCEPT_ALL,
-      PostFilter.ACCEPT_ALL,
-      emptyMap(),
+      new SecretMatcher.SecretPatternMatchers(patternMatcher, AuxiliaryPatternMatcher.NO_FILTERING_AUXILIARY_MATCHER),
+      new SecretMatcher.SecretFilters(PreFilter.ACCEPT_ALL, PostFilter.ACCEPT_ALL, emptyMap()),
       mockDurationStatistics());
 
     SecretMatcher actualMatcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED);
@@ -120,11 +117,8 @@ class SecretMatcherTest {
       rule.getId(),
       rule.getMetadata().getMessage(),
       rule.getSelectivity(),
-      patternMatcher,
-      constructReferenceAuxiliaryMatcher(),
-      PreFilter.ACCEPT_ALL,
-      expectedPostFilter,
-      Map.of("groupName", expectedGroupFilter),
+      new SecretMatcher.SecretPatternMatchers(patternMatcher, constructReferenceAuxiliaryMatcher()),
+      new SecretMatcher.SecretFilters(PreFilter.ACCEPT_ALL, expectedPostFilter, Map.of("groupName", expectedGroupFilter)),
       mockDurationStatistics());
 
     SecretMatcher actualMatcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED);
@@ -142,11 +136,8 @@ class SecretMatcherTest {
       rule.getId(),
       rule.getMetadata().getMessage(),
       rule.getSelectivity(),
-      patternMatcher,
-      AuxiliaryPatternMatcher.NO_FILTERING_AUXILIARY_MATCHER,
-      PreFilter.ACCEPT_ALL,
-      PostFilter.ACCEPT_ALL,
-      emptyMap(),
+      new SecretMatcher.SecretPatternMatchers(patternMatcher, AuxiliaryPatternMatcher.NO_FILTERING_AUXILIARY_MATCHER),
+      new SecretMatcher.SecretFilters(PreFilter.ACCEPT_ALL, PostFilter.ACCEPT_ALL, emptyMap()),
       mockDurationStatistics());
 
     SecretMatcher actualMatcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED);
