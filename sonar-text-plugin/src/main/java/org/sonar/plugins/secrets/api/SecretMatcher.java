@@ -20,6 +20,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.sonar.api.rule.RuleKey;
 import org.sonar.plugins.common.InputFileContext;
 import org.sonar.plugins.common.measures.DurationStatistics;
 import org.sonar.plugins.secrets.api.filters.FilterOutcome;
@@ -40,6 +41,7 @@ import static java.util.stream.Collectors.toMap;
  */
 public class SecretMatcher implements Matcher {
 
+  private final RuleKey ruleKey;
   private final String ruleId;
   private final Selectivity ruleSelectivity;
   private final String ruleMessage;
@@ -51,7 +53,8 @@ public class SecretMatcher implements Matcher {
 
   private final DurationStatistics durationStatistics;
 
-  SecretMatcher(String ruleId,
+  SecretMatcher(RuleKey ruleKey,
+    String ruleId,
     String ruleMessage,
     Selectivity ruleSelectivity,
     PatternMatcher patternMatcher,
@@ -60,6 +63,7 @@ public class SecretMatcher implements Matcher {
     PostFilter postFilter,
     Map<String, PostFilter> postFilterByGroup,
     DurationStatistics durationStatistics) {
+    this.ruleKey = ruleKey;
     this.ruleId = ruleId;
     this.ruleSelectivity = ruleSelectivity;
     this.ruleMessage = ruleMessage;
@@ -74,6 +78,7 @@ public class SecretMatcher implements Matcher {
   /**
    * Creates a new SecretMatcher from provided Rule
    *
+   * @param ruleKey                    key the check reports issues under, for example {@code secrets:S6290}
    * @param rule                       rule to extract matcher logic from
    * @param durationStatistics         instance to collect performance statistics
    * @param specificationConfiguration configuration of specification
@@ -81,6 +86,7 @@ public class SecretMatcher implements Matcher {
    * @return a new SecretMatcher
    */
   public static SecretMatcher build(
+    RuleKey ruleKey,
     Rule rule,
     DurationStatistics durationStatistics,
     SpecificationConfiguration specificationConfiguration,
@@ -98,6 +104,7 @@ public class SecretMatcher implements Matcher {
     var auxiliaryMatcher = AuxiliaryPatternMatcherFactory.build(rule.getDetection().getMatching());
     var ruleMessage = specificationConfiguration.messageFormatter().format(rule.getMetadata());
     return new SecretMatcher(
+      ruleKey,
       rule.getId(),
       ruleMessage,
       rule.getSelectivity(),
@@ -138,7 +145,7 @@ public class SecretMatcher implements Matcher {
   }
 
   private FilterOutcome applyPostFilters(CandidateMatch match, InputFileContext fileContext) {
-    var context = new RejectionLogContext(getRuleId(), fileContext, match.fileStartOffset());
+    var context = new RejectionLogContext(ruleKey.toString(), getRuleId(), fileContext, match.fileStartOffset());
     FilterOutcome outcome = postFilter.apply(match.text(), context);
     if (!outcome.passed()) {
       return outcome;

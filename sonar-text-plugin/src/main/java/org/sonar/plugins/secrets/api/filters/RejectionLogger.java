@@ -27,9 +27,9 @@ import org.slf4j.LoggerFactory;
  *
  * <p>The logger is internal: gated by {@code sonar.text.debug.logRejectedCandidates} (sonar property or
  * system property of the same name). When disabled, all calls are no-ops; when enabled, output is
- * rate-limited per {@code (ruleId, file)} pair to keep noise bounded on files heavily using a provider.
+ * rate-limited per {@code (variantId, file)} pair to keep noise bounded on files heavily using a provider.
  *
- * <p>The log line carries the rule id, the file, the offset of the candidate match, and a handler-provided
+ * <p>The log line carries the rule key, the variant id, the file, the offset of the candidate match, and a handler-provided
  * description of the rejection — the filter name plus any specifics that help a specifier locate the mis-tuned
  * setting (e.g. {@code "patternNot: <pattern>"}, {@code "statistical (entropy): entropy=2.710, threshold=3.500"}).
  * The description never includes the candidate text.
@@ -53,7 +53,7 @@ public final class RejectionLogger {
   }
 
   public static RejectionLogger create(int maxPerRulePerFile) {
-    LOG.info("Post-filter rejection logging is enabled (max {} entries per rule per file)", maxPerRulePerFile);
+    LOG.info("Post-filter rejection logging is enabled (max {} entries per variant per file)", maxPerRulePerFile);
     return new RejectionLogger(true, Math.max(1, maxPerRulePerFile));
   }
 
@@ -63,11 +63,11 @@ public final class RejectionLogger {
 
   /**
    * Log a rejection for {@code context}. No-op when the logger is disabled, when {@code context} has
-   * no file (e.g., {@link RejectionLogContext#NONE}), or when the per-(rule, file) limit has been
+   * no file (e.g., {@link RejectionLogContext#NONE}), or when the per-(variant, file) limit has been
    * exceeded. When the limit is reached, a single summary line is emitted so the user knows further
    * rejections were suppressed.
    *
-   * @param context request context built by the caller (rule id, file, offset)
+   * @param context request context built by the caller (rule key, variant id, file, offset)
    * @param details handler-provided description of the rejection (filter name plus any safe metadata such as
    *                {@code "patternNot: index=1"}); must not include the candidate text or rule patterns
    */
@@ -81,20 +81,22 @@ public final class RejectionLogger {
     int current = counter.incrementAndGet();
 
     if (current <= maxPerRulePerFile) {
-      LOG.debug("Rejecting candidate [rule={}, file={}, offset={}] by {}",
-        context.ruleId(),
+      LOG.debug("Rejecting candidate [rule={}, variant={}, file={}, offset={}] by {}",
+        context.ruleKey(),
+        context.variantId(),
         context.fileContext(),
         context.matchStartOffset(),
         details);
     } else if (current == maxPerRulePerFile + 1) {
-      LOG.debug("Further candidate rejections suppressed for [rule={}, file={}] after {} entries",
-        context.ruleId(),
+      LOG.debug("Further candidate rejections suppressed for [rule={}, variant={}, file={}] after {} entries",
+        context.ruleKey(),
+        context.variantId(),
         context.fileContext(),
         maxPerRulePerFile);
     }
   }
 
   private static String counterKey(RejectionLogContext context) {
-    return context.ruleId() + "||" + context.fileContext();
+    return context.variantId() + "||" + context.fileContext();
   }
 }

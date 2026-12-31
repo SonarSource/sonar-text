@@ -32,9 +32,9 @@ class RejectionLoggerTest {
   LogTesterJUnit5 logTester = new LogTesterJUnit5().setLevel(Level.DEBUG);
 
   @Test
-  void disabledLoggerProducesNothing() {
+  void shouldLogNothingWhenDisabled() {
     var logger = RejectionLogger.DISABLED;
-    var context = new RejectionLogContext("S1", mock(InputFileContext.class), 12);
+    var context = new RejectionLogContext("secrets:S1", "rule-1", mock(InputFileContext.class), 12);
 
     logger.log(context, "statistical (entropy): entropy=2.1");
 
@@ -43,7 +43,7 @@ class RejectionLoggerTest {
   }
 
   @Test
-  void enabledLoggerWithEmptyContextProducesNothing() {
+  void shouldLogNothingWhenContextIsEmpty() {
     var logger = RejectionLogger.create(5);
 
     logger.log(RejectionLogContext.NONE, "patternNot: index=0");
@@ -52,26 +52,27 @@ class RejectionLoggerTest {
   }
 
   @Test
-  void enabledLoggerEmitsOneLinePerRejection() {
+  void shouldLogOneLinePerRejection() {
     var logger = RejectionLogger.create(5);
     var fileContext = mockFileContext("path/to/file.yaml");
-    var context = new RejectionLogContext("S6290", fileContext, 42);
+    var context = new RejectionLogContext("secrets:S6290", "aws-secret-access-keys-1", fileContext, 42);
 
     logger.log(context, "statistical (entropy): entropy=2.1, threshold=3.5");
 
     assertThat(logTester.logs(Level.DEBUG)).hasSize(1)
       .first().asString()
-      .contains("rule=S6290")
+      .contains("rule=secrets:S6290")
+      .contains("variant=aws-secret-access-keys-1")
       .contains("file=path/to/file.yaml")
       .contains("offset=42")
       .contains("by statistical (entropy): entropy=2.1, threshold=3.5");
   }
 
   @Test
-  void rateLimitSuppressesAfterThreshold() {
+  void shouldSuppressRejectionsWhenLimitIsReached() {
     var logger = RejectionLogger.create(2);
     var fileContext = mockFileContext("file.yaml");
-    var context = new RejectionLogContext("S6290", fileContext, 0);
+    var context = new RejectionLogContext("secrets:S6290", "aws-secret-access-keys-1", fileContext, 0);
 
     for (int i = 0; i < 5; i++) {
       logger.log(context, "patternNot: index=" + i);
@@ -81,24 +82,26 @@ class RejectionLoggerTest {
     assertThat(logTester.logs(Level.DEBUG)).hasSize(3);
     assertThat(logTester.logs(Level.DEBUG).get(2))
       .contains("Further candidate rejections suppressed")
-      .contains("rule=S6290")
+      .contains("rule=secrets:S6290")
+      .contains("variant=aws-secret-access-keys-1")
       .contains("file=file.yaml")
       .contains("after 2 entries");
   }
 
   @Test
-  void rateLimitsAreIndependentPerRuleAndFile() {
+  void shouldLimitEachVariantAndFileSeparately() {
     var logger = RejectionLogger.create(1);
-    var ctxRuleA = new RejectionLogContext("S1", mockFileContext("a.yaml"), 0);
-    var ctxRuleB = new RejectionLogContext("S2", mockFileContext("a.yaml"), 0);
-    var ctxOtherFile = new RejectionLogContext("S1", mockFileContext("b.yaml"), 0);
+    // Both variants belong to the same rule key: the limit applies to each of them separately.
+    var ctxVariantA = new RejectionLogContext("secrets:S1", "variant-a", mockFileContext("a.yaml"), 0);
+    var ctxVariantB = new RejectionLogContext("secrets:S1", "variant-b", mockFileContext("a.yaml"), 0);
+    var ctxOtherFile = new RejectionLogContext("secrets:S1", "variant-a", mockFileContext("b.yaml"), 0);
 
-    logger.log(ctxRuleA, "heuristics: uri");
-    logger.log(ctxRuleA, "heuristics: uri"); // suppressed summary
-    logger.log(ctxRuleB, "heuristics: uri");
+    logger.log(ctxVariantA, "heuristics: uri");
+    logger.log(ctxVariantA, "heuristics: uri"); // suppressed summary
+    logger.log(ctxVariantB, "heuristics: uri");
     logger.log(ctxOtherFile, "heuristics: uri");
 
-    // First hit on each (rule, file) pair + a single summary for the second hit on (S1, a.yaml)
+    // First hit on each (variant, file) pair + a single summary for the second hit on (variant-a, a.yaml)
     assertThat(logTester.logs(Level.DEBUG)).hasSize(4);
   }
 

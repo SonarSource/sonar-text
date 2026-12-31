@@ -399,7 +399,7 @@ class PostFilterFactoryTest {
     var filter = PostFilterFactory.createFilter(topLevelWith(decodedBase64Module), Set.of(), RejectionLogger.create(5));
     var encoded = Base64.getEncoder().encodeToString("{\"sub\":\"svc-EXAMPLE\"}".getBytes());
 
-    filter.apply(encoded, contextFor("S6290", "file.txt", 10));
+    filter.apply(encoded, rejectionContext());
 
     assertThat(logTester.logs(Level.DEBUG))
       .anyMatch(line -> line.contains("Rejecting candidate")
@@ -551,7 +551,7 @@ class PostFilterFactoryTest {
     var postModule = ReferenceTestModel.constructPostModule();
     var filter = PostFilterFactory.createFilter(postModule, Set.of(), RejectionLogger.DISABLED);
 
-    filter.apply("low entropy secret", contextFor("S6290", "file.txt", 10));
+    filter.apply("low entropy secret", rejectionContext());
 
     assertThat(logTester.logs(Level.DEBUG))
       .noneMatch(line -> line.contains("Rejecting candidate"));
@@ -562,11 +562,12 @@ class PostFilterFactoryTest {
     var postModule = new TopLevelPostModule(null, null, emptyList(), statisticalFilterWithThreshold(4.2f), emptyList());
     var filter = PostFilterFactory.createFilter(postModule, Set.of(), RejectionLogger.create(5));
 
-    filter.apply("rule matching pattern", contextFor("S6290", "file.txt", 10));
+    filter.apply("rule matching pattern", rejectionContext());
 
     assertThat(logTester.logs(Level.DEBUG))
       .anyMatch(line -> line.contains("Rejecting candidate")
-        && line.contains("rule=S6290")
+        && line.contains("rule=secrets:S6290")
+        && line.contains("variant=example-rule-1")
         && line.contains("file=file.txt")
         && line.contains("by statistical (entropy)")
         && line.contains("entropy=")
@@ -578,7 +579,7 @@ class PostFilterFactoryTest {
     var postModule = new TopLevelPostModule(null, null, List.of("foo", "EXAMPLEKEY", "bar"), null, emptyList());
     var filter = PostFilterFactory.createFilter(postModule, Set.of(), RejectionLogger.create(5));
 
-    filter.apply("candidate EXAMPLEKEY here", contextFor("S6290", "file.txt", 10));
+    filter.apply("candidate EXAMPLEKEY here", rejectionContext());
 
     assertThat(logTester.logs(Level.DEBUG))
       .anyMatch(line -> line.contains("Rejecting candidate")
@@ -590,7 +591,7 @@ class PostFilterFactoryTest {
     var postModule = new TopLevelPostModule(null, heuristicsFilterFor("path", "uri"), emptyList(), null, emptyList());
     var filter = PostFilterFactory.createFilter(postModule, Set.of(), RejectionLogger.create(5));
 
-    filter.apply("https://sonarsource.com", contextFor("S6290", "file.txt", 10));
+    filter.apply("https://sonarsource.com", rejectionContext());
 
     assertThat(logTester.logs(Level.DEBUG))
       .anyMatch(line -> line.contains("Rejecting candidate")
@@ -604,7 +605,7 @@ class PostFilterFactoryTest {
       null, emptyList(), null, emptyList());
     var filter = PostFilterFactory.createFilter(postModule, Set.of(), RejectionLogger.create(5));
 
-    filter.apply("1248163264128", contextFor("S6290", "file.txt", 10));
+    filter.apply("1248163264128", rejectionContext());
 
     assertThat(logTester.logs(Level.DEBUG))
       .anyMatch(line -> line.contains("Rejecting candidate")
@@ -616,7 +617,7 @@ class PostFilterFactoryTest {
     var postModule = new TopLevelPostModule(null, null, List.of("EXAMPLEKEY"), null, emptyList());
     var filter = PostFilterFactory.createFilter(postModule, Set.of(), RejectionLogger.create(5));
 
-    filter.apply("MySensitiveValue EXAMPLEKEY here", contextFor("S6290", "file.txt", 10));
+    filter.apply("MySensitiveValue EXAMPLEKEY here", rejectionContext());
 
     var rejectionLines = logTester.logs(Level.DEBUG).stream()
       .filter(line -> line.contains("Rejecting candidate"))
@@ -626,9 +627,9 @@ class PostFilterFactoryTest {
       .allSatisfy(line -> assertThat(line).doesNotContain("MySensitiveValue"));
   }
 
-  private static RejectionLogContext contextFor(String ruleId, String displayName, int offset) {
+  private static RejectionLogContext rejectionContext() {
     var fileContext = mock(InputFileContext.class);
-    when(fileContext.toString()).thenReturn(displayName);
-    return new RejectionLogContext(ruleId, fileContext, offset);
+    when(fileContext.toString()).thenReturn("file.txt");
+    return new RejectionLogContext("secrets:S6290", "example-rule-1", fileContext, 10);
   }
 }

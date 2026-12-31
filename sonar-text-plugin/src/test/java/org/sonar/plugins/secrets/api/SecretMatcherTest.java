@@ -29,12 +29,15 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.eclipse.jgit.util.Base64;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.slf4j.event.Level;
 import org.sonar.api.batch.fs.InputFile;
 import org.sonar.api.rule.RuleKey;
+import org.sonar.api.testfixtures.log.LogTesterJUnit5;
 import org.sonar.plugins.secrets.api.filters.FilterOutcome;
 import org.sonar.plugins.secrets.api.filters.PostFilter;
 import org.sonar.plugins.secrets.api.filters.PreFilter;
@@ -60,12 +63,18 @@ import static org.sonar.plugins.secrets.api.filters.FilterOutcome.ACCEPTED;
 
 class SecretMatcherTest {
 
+  private static final RuleKey RULE_KEY = RuleKey.of("secrets", "S6290");
+
+  @RegisterExtension
+  LogTesterJUnit5 logTester = new LogTesterJUnit5().setLevel(Level.DEBUG);
+
   @Test
   void testConstructionOfSimpleDetection() {
     Rule rule = ReferenceTestModel.constructMinimumSpecification().getProvider().getRules().get(0);
 
     PatternMatcher patternMatcher = new PatternMatcher("\\b(rule matching pattern)\\b");
     SecretMatcher expectedMatcher = new SecretMatcher(
+      RULE_KEY,
       rule.getId(),
       rule.getMetadata().getMessage(),
       rule.getSelectivity(),
@@ -76,7 +85,7 @@ class SecretMatcherTest {
       emptyMap(),
       mockDurationStatistics());
 
-    SecretMatcher actualMatcher = SecretMatcher.build(rule, mockDurationStatistics(), SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED, true);
+    SecretMatcher actualMatcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED);
 
     assertThat(actualMatcher).behavesLike(expectedMatcher);
   }
@@ -107,6 +116,7 @@ class SecretMatcherTest {
     };
     PostFilter expectedPostFilter = (candidateSecret, context) -> finalExpectedPredicate.test(candidateSecret) ? FilterOutcome.ACCEPTED : FilterOutcome.REJECTED;
     SecretMatcher expectedMatcher = new SecretMatcher(
+      RULE_KEY,
       rule.getId(),
       rule.getMetadata().getMessage(),
       rule.getSelectivity(),
@@ -117,7 +127,7 @@ class SecretMatcherTest {
       Map.of("groupName", expectedGroupFilter),
       mockDurationStatistics());
 
-    SecretMatcher actualMatcher = SecretMatcher.build(rule, mockDurationStatistics(), SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED, true);
+    SecretMatcher actualMatcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED);
 
     assertThat(actualMatcher).behavesLike(expectedMatcher);
   }
@@ -128,6 +138,7 @@ class SecretMatcherTest {
     rule.getDetection().setMatching(null);
     PatternMatcher patternMatcher = new PatternMatcher(null);
     SecretMatcher expectedMatcher = new SecretMatcher(
+      RULE_KEY,
       rule.getId(),
       rule.getMetadata().getMessage(),
       rule.getSelectivity(),
@@ -138,7 +149,7 @@ class SecretMatcherTest {
       emptyMap(),
       mockDurationStatistics());
 
-    SecretMatcher actualMatcher = SecretMatcher.build(rule, mockDurationStatistics(), SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED, true);
+    SecretMatcher actualMatcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED);
 
     assertThat(actualMatcher).behavesLike(expectedMatcher);
   }
@@ -152,7 +163,7 @@ class SecretMatcherTest {
   @Test
   void getMessageForCandidateAppendsLabelWhenTestFilesFilterSkipped() {
     Rule rule = ReferenceTestModel.constructMinimumSpecification().getProvider().getRules().get(0);
-    SecretMatcher matcher = SecretMatcher.build(rule, mockDurationStatistics(), SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED, true);
+    SecretMatcher matcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED);
 
     var match = new CandidateMatch("secret", 0, 6, Map.of());
     var acceptedMatch = new MatchResult(match, FilterOutcome.passedWithSkipped(SkippedFilter.TEST_FILES_FILTER));
@@ -191,7 +202,7 @@ class SecretMatcherTest {
 
   private static List<MatchResult> findInMinimumSpecMatcher(SpecificationConfiguration config, String filePath) throws IOException {
     var rule = ReferenceTestModel.constructMinimumSpecification().getProvider().getRules().get(0);
-    var matcher = SecretMatcher.build(rule, mockDurationStatistics(), config, true);
+    var matcher = matcherFor(rule, config);
     var fileContext = inputFileContext(inputFile(Path.of(filePath), "rule matching pattern", null, InputFile.Type.MAIN));
     return matcher.findIn(fileContext);
   }
@@ -201,7 +212,7 @@ class SecretMatcherTest {
   void shouldFindIssueInMainFile(InputFile.Type type, boolean shouldRaise) throws IOException {
     var specification = ReferenceTestModel.constructMinimumSpecification();
     var rule = specification.getProvider().getRules().get(0);
-    SecretMatcher actualMatcher = SecretMatcher.build(rule, mockDurationStatistics(), SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED, true);
+    SecretMatcher actualMatcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED);
     var inputFile = inputFile(Path.of(".env"), "rule matching pattern", null, type);
     var fileContext = inputFileContext(inputFile);
 
@@ -213,7 +224,7 @@ class SecretMatcherTest {
   @Test
   void getMessageForCandidateReturnsSameMessageWhenEntropyFilterEnabled() {
     Rule rule = ReferenceTestModel.constructReferenceSpecification().getProvider().getRules().get(0);
-    SecretMatcher matcher = SecretMatcher.build(rule, mockDurationStatistics(), SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED, true);
+    SecretMatcher matcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED);
 
     var match = new CandidateMatch("AAAAAAAAAAAAAAAA", 0, 16, Map.of());
     var acceptedMatch = new MatchResult(match, ACCEPTED);
@@ -223,7 +234,7 @@ class SecretMatcherTest {
   @Test
   void getMessageForCandidateAppendsLabelForLowEntropyWhenEntropyFilterDisabled() {
     Rule rule = ReferenceTestModel.constructReferenceSpecification().getProvider().getRules().get(0);
-    SecretMatcher matcher = SecretMatcher.build(rule, mockDurationStatistics(), SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED, true);
+    SecretMatcher matcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED);
 
     var match = new CandidateMatch("AAAAAAAAAAAAAAAA", 0, 16, Map.of());
     var acceptedMatch = new MatchResult(match, FilterOutcome.passedWithSkipped(SkippedFilter.ENTROPY_FILTER));
@@ -233,7 +244,7 @@ class SecretMatcherTest {
   @Test
   void getMessageForCandidateDoesNotAppendLabelForHighEntropyWhenEntropyFilterDisabled() {
     Rule rule = ReferenceTestModel.constructReferenceSpecification().getProvider().getRules().get(0);
-    SecretMatcher matcher = SecretMatcher.build(rule, mockDurationStatistics(), SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED, true);
+    SecretMatcher matcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED);
 
     var match = new CandidateMatch("LGYIh8rDziCXCgDCUbJq1h7CKwNqnpA1il4MXL+y", 0, 41, Map.of());
     var acceptedMatch = new MatchResult(match, FilterOutcome.ACCEPTED);
@@ -243,7 +254,7 @@ class SecretMatcherTest {
   @Test
   void getMessageForCandidateAppendsLabelForGroupLevelEntropyWhenEntropyFilterDisabled() {
     Rule rule = ruleWithGroupStatisticalFilter();
-    SecretMatcher matcher = SecretMatcher.build(rule, mockDurationStatistics(), SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED, true);
+    SecretMatcher matcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED);
 
     var groupMatch = new CandidateMatch("AAAAAAAAAAAAAAAA", 0, 16, Map.of());
     var match = new CandidateMatch("AAAAAAAAAAAAAAAA", 0, 16, Map.of("secret", groupMatch));
@@ -254,7 +265,7 @@ class SecretMatcherTest {
   @Test
   void getMessageForCandidateAppendsLabelWhenGroupTextHasLowEntropyButFullMatchHasHighEntropy() {
     Rule rule = ruleWithGroupStatisticalFilter();
-    SecretMatcher matcher = SecretMatcher.build(rule, mockDurationStatistics(), SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED, true);
+    SecretMatcher matcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED);
 
     var groupMatch = new CandidateMatch("AAAAAAAAAAAAAAAA", 41, 57, Map.of());
     var match = new CandidateMatch("LGYIh8rDziCXCgDCUbJq1h7CKwNqnpA1il4MXL+y", 0, 41, Map.of("secret", groupMatch));
@@ -268,7 +279,7 @@ class SecretMatcherTest {
   @Test
   void getMessageForCandidateReturnsSameMessageWhenRuleHasNoStatisticalFilter() {
     Rule rule = ReferenceTestModel.constructMinimumSpecification().getProvider().getRules().get(0);
-    SecretMatcher matcher = SecretMatcher.build(rule, mockDurationStatistics(), SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED, true);
+    SecretMatcher matcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED);
 
     var match = new CandidateMatch("AAAAAAAAAAAAAAAA", 0, 16, Map.of());
     var acceptedMatch = new MatchResult(match, ACCEPTED);
@@ -278,7 +289,7 @@ class SecretMatcherTest {
   @Test
   void getMessageForCandidateGroupsAllSkippedFiltersUnderSingleLowConfidencePrefix() {
     Rule rule = ReferenceTestModel.constructMinimumSpecification().getProvider().getRules().get(0);
-    SecretMatcher matcher = SecretMatcher.build(rule, mockDurationStatistics(), SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED, true);
+    SecretMatcher matcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED);
 
     var outcome = FilterOutcome.passedWithSkipped(SkippedFilter.ENTROPY_FILTER)
       .combine(FilterOutcome.passedWithSkipped(SkippedFilter.KNOWN_FAKE_SECRET_FILTER))
@@ -292,7 +303,7 @@ class SecretMatcherTest {
   @Test
   void getMessageForCandidateAppendsLabelWhenKnownFakeSecretFilterSkipped() {
     Rule rule = ReferenceTestModel.constructReferenceSpecification().getProvider().getRules().get(0);
-    SecretMatcher matcher = SecretMatcher.build(rule, mockDurationStatistics(), SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED, true);
+    SecretMatcher matcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED);
 
     var match = new CandidateMatch("LGYIh8rDziCXCgDCUbJq1h7CKwNqnpA1il4MXL+y", 0, 41, Map.of());
     var acceptedMatch = new MatchResult(match, FilterOutcome.passedWithSkipped(SkippedFilter.KNOWN_FAKE_SECRET_FILTER));
@@ -304,7 +315,7 @@ class SecretMatcherTest {
   void findWithResultsReportsEntropySkippedForLowEntropyWhenDisabled() throws IOException {
     var rule = ruleWithStatisticalFilterOnly();
     var configWithEntropyDisabled = new SpecificationConfiguration(false, Set.of(SkippedFilter.ENTROPY_FILTER), MessageFormatter.RULE_MESSAGE, RejectionLogger.DISABLED);
-    SecretMatcher matcher = SecretMatcher.build(rule, mockDurationStatistics(), configWithEntropyDisabled, true);
+    SecretMatcher matcher = matcherFor(rule, configWithEntropyDisabled);
 
     var inputFile = inputFile(Path.of(".env"), "rule matching pattern", null, InputFile.Type.MAIN);
     var fileContext = inputFileContext(inputFile);
@@ -316,10 +327,22 @@ class SecretMatcherTest {
   }
 
   @Test
+  void shouldLogRejectionWithRuleKeyAndVariantId() throws IOException {
+    var rule = ruleWithStatisticalFilterOnly();
+    var config = new SpecificationConfiguration(false, Set.of(), MessageFormatter.RULE_MESSAGE, RejectionLogger.create(5));
+    var matcher = matcherFor(rule, config);
+    var inputFile = inputFile(Path.of(".env"), "rule matching pattern", null, InputFile.Type.MAIN);
+
+    assertThat(matcher.findIn(inputFileContext(inputFile))).isEmpty();
+    assertThat(logTester.logs(Level.DEBUG))
+      .anyMatch(line -> line.startsWith("Rejecting candidate [rule=secrets:S6290, variant=" + rule.getId() + ", file=.env,"));
+  }
+
+  @Test
   void findWithResultsReportsEntropySkippedForGroupLevelWhenDisabled() throws IOException {
     var rule = ruleWithGroupStatisticalFilter();
     var configWithEntropyDisabled = new SpecificationConfiguration(false, Set.of(SkippedFilter.ENTROPY_FILTER), MessageFormatter.RULE_MESSAGE, RejectionLogger.DISABLED);
-    SecretMatcher matcher = SecretMatcher.build(rule, mockDurationStatistics(), configWithEntropyDisabled, true);
+    SecretMatcher matcher = matcherFor(rule, configWithEntropyDisabled);
 
     var inputFile = inputFile(Path.of(".env"), "rule matching pattern", null, InputFile.Type.MAIN);
     var fileContext = inputFileContext(inputFile);
@@ -334,7 +357,7 @@ class SecretMatcherTest {
   void findInReturnsLowEntropyMatchesWhenEntropyFilterDisabled() throws IOException {
     var rule = ruleWithStatisticalFilterOnly();
     var configWithEntropyDisabled = new SpecificationConfiguration(false, Set.of(SkippedFilter.ENTROPY_FILTER), MessageFormatter.RULE_MESSAGE, RejectionLogger.DISABLED);
-    SecretMatcher matcher = SecretMatcher.build(rule, mockDurationStatistics(), configWithEntropyDisabled, true);
+    SecretMatcher matcher = matcherFor(rule, configWithEntropyDisabled);
 
     // "rule matching pattern" has low entropy but should still be found when filter is disabled
     var inputFile = inputFile(Path.of(".env"), "rule matching pattern", null, InputFile.Type.MAIN);
@@ -347,7 +370,7 @@ class SecretMatcherTest {
   @Test
   void findInFiltersOutLowEntropyMatchesWhenEntropyFilterEnabled() throws IOException {
     var rule = ruleWithStatisticalFilterOnly();
-    SecretMatcher matcher = SecretMatcher.build(rule, mockDurationStatistics(), SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_DISABLED, true);
+    SecretMatcher matcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_DISABLED);
 
     // "rule matching pattern" has low entropy and should be filtered out
     var inputFile = inputFile(Path.of(".env"), "rule matching pattern", null, InputFile.Type.MAIN);
@@ -361,7 +384,7 @@ class SecretMatcherTest {
   void findInReturnsLowEntropyGroupMatchesWhenEntropyFilterDisabled() throws IOException {
     var rule = ruleWithGroupStatisticalFilter();
     var configWithEntropyDisabled = new SpecificationConfiguration(false, Set.of(SkippedFilter.ENTROPY_FILTER), MessageFormatter.RULE_MESSAGE, RejectionLogger.DISABLED);
-    SecretMatcher matcher = SecretMatcher.build(rule, mockDurationStatistics(), configWithEntropyDisabled, true);
+    SecretMatcher matcher = matcherFor(rule, configWithEntropyDisabled);
 
     // "rule matching pattern" has low entropy but the group predicate should not filter it out when entropy filter is disabled
     var inputFile = inputFile(Path.of(".env"), "rule matching pattern", null, InputFile.Type.MAIN);
@@ -374,7 +397,7 @@ class SecretMatcherTest {
   @Test
   void findInFiltersOutLowEntropyGroupMatchesWhenEntropyFilterEnabled() throws IOException {
     var rule = ruleWithGroupStatisticalFilter();
-    SecretMatcher matcher = SecretMatcher.build(rule, mockDurationStatistics(), SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_DISABLED, true);
+    SecretMatcher matcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_DISABLED);
 
     // "rule matching pattern" has low entropy and should be filtered out by the group predicate
     var inputFile = inputFile(Path.of(".env"), "rule matching pattern", null, InputFile.Type.MAIN);
@@ -382,6 +405,10 @@ class SecretMatcherTest {
 
     var result = matcher.findIn(fileContext);
     assertThat(result).isEmpty();
+  }
+
+  private static SecretMatcher matcherFor(Rule rule, SpecificationConfiguration configuration) {
+    return SecretMatcher.build(RULE_KEY, rule, mockDurationStatistics(), configuration, true);
   }
 
   private static Rule ruleWithStatisticalFilterOnly() {
@@ -429,7 +456,7 @@ class SecretMatcherTest {
     var coverage = GenericSecretRuleCoverage.from(builder.build());
     var configuration = new SpecificationConfiguration(false, Set.of(), MessageFormatter.RULE_MESSAGE, RejectionLogger.DISABLED,
       () -> coverage);
-    var matcher = SecretMatcher.build(rule, mockDurationStatistics(), configuration, true);
+    var matcher = matcherFor(rule, configuration);
     var file = inputFile(Path.of(".env"), "rule matching pattern", language, InputFile.Type.MAIN);
 
     assertThat(matcher.findIn(inputFileContext(file))).hasSize(shouldRaise ? 1 : 0);
@@ -441,7 +468,7 @@ class SecretMatcherTest {
     var specification = ReferenceTestModel.constructMinimumSpecification();
     var rule = specification.getProvider().getRules().get(0);
     rule.setSelectivity(ruleSelectivity);
-    SecretMatcher actualMatcher = SecretMatcher.build(rule, mockDurationStatistics(), SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_DISABLED, true);
+    SecretMatcher actualMatcher = matcherFor(rule, SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_DISABLED);
     var inputFile = inputFile(Path.of(".env"), "rule matching pattern", language, InputFile.Type.MAIN);
     var fileContext = inputFileContext(inputFile);
 

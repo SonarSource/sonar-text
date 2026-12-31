@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.function.BiPredicate;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.sonar.api.rule.RuleKey;
 import org.sonar.plugins.secrets.configuration.deserialization.ReferenceTestModel;
 import org.sonar.plugins.secrets.configuration.model.Rule;
 import org.sonar.plugins.secrets.configuration.model.matching.AuxiliaryPattern;
@@ -35,7 +36,7 @@ class AuxiliaryPatternMatcherFactoryTest {
     Rule rule = ReferenceTestModel.constructMinimumSpecification().getProvider().getRules().get(0);
 
     var configuration = SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED;
-    AuxiliaryPatternMatcher auxiliaryPatternMatcher = SecretMatcher.build(rule, mockDurationStatistics(), configuration, true)
+    AuxiliaryPatternMatcher auxiliaryPatternMatcher = SecretMatcher.build(RuleKey.of("secrets", "S6290"), rule, mockDurationStatistics(), configuration, true)
       .getAuxiliaryPatternMatcher();
 
     assertThat(auxiliaryPatternMatcher).isEqualTo(AuxiliaryPatternMatcher.NO_FILTERING_AUXILIARY_MATCHER);

@@ -79,7 +79,7 @@ public abstract class SpecificationBasedCheck extends AbstractSpecificationBased
     // See SONARTEXT-585 for more details.
     var shouldExecuteContentPreFilters = !(rulesForKey.size() == 1 && hasOptimizableContentPrefilters(rulesForKey));
     return rulesForKey.stream()
-      .map(rule -> SecretMatcher.build(rule, durationStatistics, specificationConfiguration, shouldExecuteContentPreFilters))
+      .map(rule -> SecretMatcher.build(getRuleKey(), rule, durationStatistics, specificationConfiguration, shouldExecuteContentPreFilters))
       .toList();
   }
 }
