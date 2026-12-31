@@ -110,7 +110,7 @@ class SpecificationBasedCheckTest {
 
       new ExampleCheck().initialize(specificationLoader, mockDurationStatistics(), SpecificationConfiguration.AUTO_TEST_FILE_DETECTION_ENABLED);
 
-      mockedStatic.verify(() -> SecretMatcher.build(any(), any(), any(), eq(shouldExecuteContentPreFilters)), atLeastOnce());
+      mockedStatic.verify(() -> SecretMatcher.build(any(), any(), any(), any(), eq(shouldExecuteContentPreFilters)), atLeastOnce());
     }
   }
 

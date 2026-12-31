@@ -27,15 +27,17 @@ import org.sonar.plugins.common.InputFileContext;
  * invoke a filter directly). The {@link RejectionLogger#isEnabled() configured logger} treats a
  * {@code NONE} context as "do not log".
  *
- * @param ruleId          rspec rule id of the matcher (e.g., {@code "S6290"})
- * @param fileContext     input file being analyzed; {@code null} for {@link #NONE}
+ * @param ruleKey          key the issue would be reported under (e.g., {@code "secrets:S6290"})
+ * @param variantId        id of the variant, the rule's {@code id} in the specification file (e.g., {@code "aws-secret-access-keys-1"});
+ *                         one rule key usually covers several variants
+ * @param fileContext      input file being analyzed; {@code null} for {@link #NONE}
  * @param matchStartOffset start offset of the candidate inside the file; {@code -1} for {@link #NONE}
  */
-public record RejectionLogContext(String ruleId, @Nullable InputFileContext fileContext, int matchStartOffset) {
+public record RejectionLogContext(String ruleKey, String variantId, @Nullable InputFileContext fileContext, int matchStartOffset) {
 
-  public static final RejectionLogContext NONE = new RejectionLogContext("", null, -1);
+  public static final RejectionLogContext NONE = new RejectionLogContext("", "", null, -1);
 
   public boolean isEmpty() {
-    return fileContext == null || ruleId.isEmpty();
+    return fileContext == null || variantId.isEmpty();
   }
 }

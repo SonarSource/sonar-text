@@ -1987,7 +1987,7 @@ public abstract class AbstractTextAndSecretsSensorTest {
 
     assertThat(config.rejectionLogger().isEnabled()).isTrue();
     assertThat(logTester.logs()).anyMatch(log -> log.contains("Post-filter rejection logging is enabled")
-      && log.contains("max 7 entries per rule per file"));
+      && log.contains("max 7 entries per variant per file"));
   }
 
   private static void assertThatIssuesRaisedOnFiles(Collection<Issue> issues, InputFile... expectedFilesWithIssues) {
